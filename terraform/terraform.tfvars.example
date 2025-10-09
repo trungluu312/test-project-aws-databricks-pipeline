@@ -1,0 +1,2 @@
+bucket_name = "terraform-bucket-trung-1"
+region = "eu-central-1"
