@@ -7,23 +7,34 @@ resource "aws_s3_bucket" "aws-databricks" {
 }
 
 module "vpc" {
-    source = "terraform-aws-modules/vpc/aws"
+  source = "terraform-aws-modules/vpc/aws"
 
-    name = "data-pipeline-vpc"
-    cidr = "10.0.0.0/16"
+  name = "data-pipeline-vpc"
+  cidr = "10.0.0.0/16"
 
-    azs = ["eu-central-1a", "eu-central-1b"]
-    public_subnets  = ["10.0.1.0/24"]
-    private_subnets = ["10.0.3.0/24", "10.0.4.0/24"]
+  azs             = ["eu-central-1a", "eu-central-1b"]
+  public_subnets  = ["10.0.1.0/24"]
+  private_subnets = ["10.0.3.0/24", "10.0.4.0/24"]
 
+  enable_nat_gateway   = true
+  single_nat_gateway   = true
+  enable_vpn_gateway   = false
+  enable_dns_hostnames = true
+  enable_dns_support   = true
 
-    enable_nat_gateway = false
-    enable_vpn_gateway = false
+  # Tags for EKS to discover subnets
+  public_subnet_tags = {
+    "kubernetes.io/role/elb" = "1"
+  }
 
-    tags = {
-        Terraform = "true"
-        Environment = "dev"
-    }
+  private_subnet_tags = {
+    "kubernetes.io/role/internal-elb" = "1"
+  }
+
+  tags = {
+    Terraform   = "true"
+    Environment = "dev"
+  }
 }
 
 module "eks" {
@@ -33,15 +44,29 @@ module "eks" {
   name               = "data-pipeline-eks"
   kubernetes_version = "1.33"
 
-  # Optional
-  endpoint_public_access = true
-
-  # Optional: Adds the current caller identity as an administrator via cluster access entry
+  endpoint_public_access                = true
   enable_cluster_creator_admin_permissions = true
 
-  compute_config = {
-    enabled    = true
-    node_pools = ["general-purpose"]
+  # EKS Managed Node Groups
+  eks_managed_node_groups = {
+    data-pipeline-node-1 = {
+      name = "data-pipeline-node-1"
+
+      # Use multiple instance types for better availability
+      instance_types = ["t3.small", "t3a.small"]
+      capacity_type  = "ON_DEMAND"
+
+      min_size     = 2
+      max_size     = 3
+      desired_size = 2
+
+      disk_size = 20
+
+      labels = {
+        Environment = "dev"
+        NodeGroup   = "data-pipeline-node-1"
+      }
+    }
   }
 
   vpc_id     = module.vpc.vpc_id
