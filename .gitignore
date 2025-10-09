@@ -8,6 +8,7 @@
 # Plan files (may contain sensitive data)
 *.tfplan
 plan.tfplan
+tfplan
 
 # Variable files with sensitive values
 *.tfvars

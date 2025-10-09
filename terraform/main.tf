@@ -2,8 +2,26 @@ provider "aws" {
   region = var.region
 }
 
+data "aws_caller_identity" "current" {}
+
 resource "aws_s3_bucket" "aws-databricks" {
   bucket = var.bucket_name
+}
+
+# ECR Repository for Docker images
+resource "aws_ecr_repository" "order_producer" {
+  name                 = "order-producer"
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  tags = {
+    Name        = "order-producer"
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
 }
 
 module "vpc" {
